@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { extractPatch, handleSet } from '../src/gateway.ts'
+import { extractPatch, handleSet, registerHttpGateway } from '../src/gateway.ts'
 import type { InterpretersSettingsBridge } from '../src/settings.ts'
 import type { ResolvedConfig } from '../src/config.ts'
 
@@ -121,5 +121,29 @@ describe('handleSet', () => {
     const bridge = bridgeOf({ pythonPath: 'python', nodePath: 'node', timeoutMs: 30000 })
     await handleSet({ patch: { pythonPath: 123, timeoutMs: 'bad' } }, settings as never, bridge)
     expect(update).not.toHaveBeenCalled()
+  })
+})
+
+describe('registerHttpGateway', () => {
+  it('claims /interpreters/api as an authenticated prefix route', () => {
+    const routes: Array<{ kind?: string; path?: string; auth?: string }> = []
+    const ctx = {
+      inject: (_deps: string[], cb: (sctx: unknown) => unknown) => cb({ settings: { update: vi.fn() } }),
+      effect: (fn: () => unknown) => fn(),
+      webServer: {
+        register: (route: { kind?: string; path?: string; auth?: string }) => {
+          routes.push(route)
+          return () => {}
+        },
+      },
+    } as unknown as Parameters<typeof registerHttpGateway>[0]
+
+    registerHttpGateway(ctx, bridgeOf({ pythonPath: 'python', nodePath: 'node', timeoutMs: 30000 }))
+
+    expect(routes).toHaveLength(1)
+    const route = routes[0]
+    expect(route?.kind).toBe('prefix')
+    expect(route?.path).toBe('/interpreters/api')
+    expect(route?.auth).toBe('required')
   })
 })

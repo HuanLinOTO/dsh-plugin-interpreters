@@ -80,6 +80,7 @@ export function registerHttpGateway(ctx: Context, bridge: InterpretersSettingsBr
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: API_PREFIX,
+    auth: 'required',
     handler: async (req: IncomingMessage, res: ServerResponse) => {
       if (req.method !== 'POST') {
         writeJson(res, 405, envelopeError('method-not-allowed', 'POST only'))
